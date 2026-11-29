@@ -57,3 +57,21 @@ Full report: results/data_analysis.md (script: scripts/analyze_data.py)
   → add "must contain a verb" filter in 3b (spaCy POS)
 - Limitations: Talbanken is 1970s–80s Swedish; some Tatoeba sentences written by learners;
   Tatoeba reuses a few names (Tom, Mary)
+
+## 2026-11-29: Step 3b, synthetic corruption (final)
+
+- scripts/corrupt.py (spaCy sv_core_news_lg, seed 0) → data/own/synthetic.jsonl
+- 161,646 texts = 80,823 good/poor pairs from 84,723 clean texts
+  (skipped: 3,540 without a verb, 360 with no applicable error)
+- 12 error types; 1/2/3 errors per poor text = 78/19/2%
+- Scores: good 0.95; poor = toy severity of the error type × factor for error count
+  (1 → ×1.0, 2 → ×0.58, 3 → ×0.23), rounded to 0.05; range 0.1–0.45
+- Lexicon of inflected forms mined from the parsed pool (no external dictionary)
+- Rules that avoid false errors: no bare supine in subordinate/relative clauses (har-deletion),
+  compound parts ≥ 4 letters and no names, reflexive possessives replaced by subject number
+- Manual check, 50 random poor texts: 47/50 ungrammatical (94%)
+  - False positives: noun parsed as verb (gålla → gållar), pancake-sentence agreement
+    (Kanji är inlånat), change inside a place name (Nya → Nye Prästhyttan)
+  - Score noise: 2/50 counted 2 errors where only 1 is real
+- Known gaps: V2 errors 5% vs 12% in toy data (V2 inversion possible in only ~10% of texts);
+  verb form over-represented (24% vs 17%); preposition swaps sometimes only change meaning
