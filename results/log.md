@@ -75,3 +75,11 @@ Full report: results/data_analysis.md (script: scripts/analyze_data.py)
   - Score noise: 2/50 counted 2 errors where only 1 is real
 - Known gaps: V2 errors 5% vs 12% in toy data (V2 inversion possible in only ~10% of texts);
   verb form over-represented (24% vs 17%); preposition swaps sometimes only change meaning
+
+## 2026-11-30: Step 3c, dataset on HF Hub
+
+- https://huggingface.co/datasets/medhuuu/swedish-grammaticality-synthetic (CC BY-SA 4.0, public)
+- scripts/upload_dataset.py, code commit 26d5ed1
+- Split by pair (group): train 158,414 | validation 3,232 (2%), no pair in both splits
+- Dataset card: examples, error-type table, manual check (47/50), limitations, intended use;
+  states that scores are rule-based, not human ratings

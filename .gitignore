@@ -8,3 +8,4 @@ outputs/
 *.safetensors
 results/runs/*/input.jsonl
 data/own/
+data/existing/

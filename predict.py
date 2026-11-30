@@ -1,45 +1,53 @@
+"""Score Swedish texts for grammatical correctness (0 = poor, 1 = good).
+
+    python predict.py --input test.jsonl --output scores.jsonl
+    python predict.py --input test.jsonl --output scores.jsonl --model models/kbbert_d1
+
+Each input line is {"id": ..., "text": "..."}; each output line is {"id": ..., "score": <0–1>}.
+"""
+
 import argparse
 import json
-import numpy as np
+
 import torch
-import joblib
-from torch.utils.data import DataLoader
-from transformers import AutoTokenizer, AutoModel
+from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
-MODEL = "AI-Sweden-Models/ModernBERT-large"
-device = "cuda" if torch.cuda.is_available() else "cpu"
+DEFAULT_MODEL = "models/final"  # becomes the Hugging Face model ID in Step 6
 
 
-def load_encoder():
-    tok = AutoTokenizer.from_pretrained(MODEL)
-    model = AutoModel.from_pretrained(MODEL).to(device).eval()
-    return tok, model
+@torch.inference_mode()
+def score(texts, model_path, batch_size=64, max_length=512):
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    tok = AutoTokenizer.from_pretrained(model_path)
+    model = AutoModelForSequenceClassification.from_pretrained(model_path).to(device).eval()
+    if device == "cuda":
+        model.half()
+    # Sort by length so each batch has texts of similar length (less padding), then restore order.
+    order = sorted(range(len(texts)), key=lambda i: len(texts[i]))
+    out = [0.0] * len(texts)
+    for start in range(0, len(order), batch_size):
+        idx = order[start:start + batch_size]
+        enc = tok([texts[i] for i in idx], padding=True, truncation=True,
+                  max_length=max_length, return_tensors="pt").to(device)
+        probs = torch.sigmoid(model(**enc).logits.squeeze(-1).float()).tolist()
+        for i, p in zip(idx, probs):
+            out[i] = p
+    return out
 
 
-@torch.no_grad()
-def embed(texts, tok, model, batch_size=16):
-    collate = lambda b: tok(b, padding=True, truncation=True, max_length=128, return_tensors="pt")
-    out = []
-    for enc in DataLoader(texts, batch_size=batch_size, collate_fn=collate):
-        ids, mask = enc["input_ids"].to(device), enc["attention_mask"].to(device)
-        h = model(input_ids=ids, attention_mask=mask).last_hidden_state.float()
-        m = mask.unsqueeze(-1).float()
-        out.append(((h * m).sum(1) / m.sum(1)).cpu())  # mean over real tokens only
-    return torch.cat(out).numpy()
-
-
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Score Swedish texts for grammatical correctness (0 = poor, 1 = good).")
-    parser.add_argument("--input", required=True, help="JSONL with one {'id', 'text'} per line")
-    parser.add_argument("--output", required=True, help="JSONL to write one {'id', 'score'} per line")
-    parser.add_argument("--model", default="svr.joblib", help="regressor saved by train.py")
-    args = parser.parse_args()
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--input", required=True, help="JSONL with one {'id', 'text'} per line")
+    ap.add_argument("--output", required=True, help="JSONL to write one {'id', 'score'} per line")
+    ap.add_argument("--model", default=DEFAULT_MODEL, help="local folder or Hugging Face model ID")
+    args = ap.parse_args()
 
     rows = [json.loads(line) for line in open(args.input, encoding="utf-8")]
-    tok, model = load_encoder()
-    regressor = joblib.load(args.model)
-    scores = np.clip(regressor.predict(embed([r["text"] for r in rows], tok, model)), 0, 1)  # SVR can overshoot
-
+    scores = score([r["text"] for r in rows], args.model)
     with open(args.output, "w", encoding="utf-8") as f:
         for r, s in zip(rows, scores):
             f.write(json.dumps({"id": r["id"], "score": float(s)}) + "\n")
+
+
+if __name__ == "__main__":
+    main()
