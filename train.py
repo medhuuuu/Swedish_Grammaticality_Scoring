@@ -5,6 +5,8 @@ Examples (run from the repo root, on a GPU):
     python train.py --data dalaj --run kbbert_d2
     python train.py --data synthetic dalaj --run kbbert_d4
 
+Optional: --rank-weight adds a pairwise ranking loss inside each batch.
+
 The model gets one output (a logit) and learns the score with binary cross-entropy on soft targets,
 so sigmoid(logit) is the predicted score and always lies between 0 and 1.
 Every run trains for the same number of steps, so datasets of different sizes get the same budget.
@@ -50,6 +52,10 @@ def main():
     ap.add_argument("--warmup", type=float, default=0.06, help="share of steps used for warmup")
     ap.add_argument("--max-length", type=int, default=128)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--rank-weight", type=float, default=0.0,
+                    help="weight of an extra pairwise ranking loss (0 = off)")
+    ap.add_argument("--rank-margin", type=float, default=1.0,
+                    help="logit margin a better-scored text should keep over a worse one")
     args = ap.parse_args()
     set_seed(args.seed)
     device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -81,6 +87,13 @@ def main():
         with torch.autocast(device_type=device, dtype=torch.float16, enabled=device == "cuda"):
             logits = model(**batch).logits.squeeze(-1)
         loss = loss_fn(logits.float(), scores)
+        if args.rank_weight > 0:
+            # Every pair in the batch whose gold scores differ by > 0.05 should be ordered the same
+            # way by the logits, with a margin. This targets ranking (Spearman) directly.
+            better = (scores[:, None] - scores[None, :]) > 0.05
+            if better.any():
+                gap = logits.float()[:, None] - logits.float()[None, :]
+                loss = loss + args.rank_weight * torch.relu(args.rank_margin - gap)[better].mean()
         optimizer.zero_grad(set_to_none=True)
         scaler.scale(loss).backward()
         scaler.unscale_(optimizer)
