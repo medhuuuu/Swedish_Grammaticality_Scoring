@@ -45,14 +45,17 @@ def model_size(model):
     folder = Path(model) if Path(model).is_dir() else ROOT / model
     from transformers import AutoModelForSequenceClassification
     source = str(folder) if folder.is_dir() else model  # local folder or Hugging Face model ID
-    n_params = sum(p.numel() for p in AutoModelForSequenceClassification.from_pretrained(source).parameters())
+    model = AutoModelForSequenceClassification.from_pretrained(source, num_labels=1, ignore_mismatched_sizes=True)
+    n_params = sum(p.numel() for p in model.parameters())
     weights = sum(f.stat().st_size for f in folder.glob("*.safetensors")) if folder.is_dir() else n_params * 4
     return n_params, weights
 
 
 def timed(cmd, env):
     start = time.perf_counter()
-    subprocess.run(cmd, cwd=ROOT, check=True, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    done = subprocess.run(cmd, cwd=ROOT, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+    if done.returncode != 0:
+        sys.exit(f"Command failed: {' '.join(cmd)}\n{done.stderr[-3000:]}")
     return time.perf_counter() - start
 
 

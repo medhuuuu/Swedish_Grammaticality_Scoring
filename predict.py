@@ -19,7 +19,10 @@ DEFAULT_MODEL = "models/final"  # becomes the Hugging Face model ID in Step 6
 def score(texts, model_path, batch_size=64, max_length=512):
     device = "cuda" if torch.cuda.is_available() else "cpu"
     tok = AutoTokenizer.from_pretrained(model_path)
-    model = AutoModelForSequenceClassification.from_pretrained(model_path).to(device).eval()
+    # num_labels=1 matches our fine-tuned models; for a plain pretrained model (speed tests) it
+    # creates the same one-output head instead of the default two.
+    model = AutoModelForSequenceClassification.from_pretrained(model_path, num_labels=1,
+                                                               ignore_mismatched_sizes=True).to(device).eval()
     if device == "cuda":
         model.half()
     # Sort by length so each batch has texts of similar length (less padding), then restore order.
