@@ -83,3 +83,48 @@ Full report: results/data_analysis.md (script: scripts/analyze_data.py)
 - Split by pair (group): train 158,414 | validation 3,232 (2%), no pair in both splits
 - Dataset card: examples, error-type table, manual check (47/50), limitations, intended use;
   states that scores are rule-based, not human ratings
+
+## 2026-11-30: Step 4, fine-tuning setup
+
+- Starter SVR baseline moved to baselines/ (train_svr.py, predict_svr.py), still reproducible
+- train.py: encoder + 1 output, sigmoid, BCE on soft scores; fixed budget of 4000 steps × 32
+  for every run (same compute whatever the dataset size), lr 3e-5, warmup 6%, max_length 128
+- predict.py: official interface (--input/--output), length-sorted batches, fp16 on GPU,
+  max_length 512; --model chooses a local folder or HF model ID
+- src/data.py: loaders for synthetic (HF), DaLAJ-GED (SuperLim 2.0 train+dev) and ScaLA-sv
+  (full_train+val); binary datasets get 0.95 / 0.4; toy texts removed from all training data
+- scripts/compare_runs.py: paired bootstrap of B − A on the same dev texts
+
+## 2026-12-01: Step 4, Phase A (which training data?)
+
+Same model (KB-BERT base, KBLab/bert-base-swedish-cased) and budget for all runs;
+dev = all 598 toy texts; Kaggle T4, ~8 min training per run.
+
+| run | data | n | Spearman (95% CI) | AUC (95% CI) | pair acc | poor mean |
+|---|---|---|---|---|---|---|
+| D1 | synthetic | 158,402 | 0.836 (0.807–0.860) | 0.974 (0.959–0.986) | 97.5% | 0.46 |
+| D2 | DaLAJ-GED train+dev | 39,209 | 0.723 (0.685–0.758) | 0.926 (0.901–0.948) | 95.6% | 0.60 |
+| D3 | ScaLA-sv full_train+val | 7,690 | 0.589 (0.528–0.640) | 0.810 (0.774–0.844) | 81.8% | 0.71 |
+| D4 | synthetic + DaLAJ | 197,546 | 0.856 (0.834–0.873) | 0.987 (0.979–0.992) | 99.4% | 0.46 |
+
+- vs baseline (Spearman 0.528, AUC 0.783 on the 120 test texts): large gain from fine-tuning
+- Loss plateaus at ~0.455 from step 1000; floor for these soft targets ≈ 0.44 → near converged
+- Synthetic > existing data: binary datasets don't teach severity (poor mean 0.60–0.71)
+- Models learn what the data contains: ScaLA (swap/delete only) → word order 0.985, missing word
+  0.974, but pronoun 0.649, definiteness 0.757
+- Generalisation: D1 detects lexical/calque errors (AUC 0.972) though none are in the synthetic data
+- DaLAJ alone misses missing/extra word (AUC 0.510) but fixes D1's weak spots in D4:
+  preposition 0.946→0.970, adverb 0.937→0.979, pronoun 0.973→0.994
+- Paired bootstrap D4 − D1, seed 0 (2000 resamples): Spearman +0.020 (+0.003 to +0.041),
+  AUC +0.013 (+0.002 to +0.026) → significant; separate CIs overlapped, the paired test
+  removes shared example difficulty
+- Seeds 0/1/2:
+  | data | Spearman | AUC | pair acc |
+  |---|---|---|---|
+  | D1 synthetic | 0.836 / 0.838 / 0.835 (0.836 ± 0.002) | 0.974 / 0.977 / 0.975 | 97.5 / 99.4 / 98.1% |
+  | D4 synthetic+DaLAJ | 0.856 / 0.840 / 0.847 (0.848 ± 0.008) | 0.987 / 0.977 / 0.986 | 99.4 / 99.4 / 100% |
+- D4 ≥ D1 on every seed (Spearman +0.012, AUC +0.008 on average); gain small but consistent;
+  D4 more seed-sensitive (SD 0.008 vs 0.002), likely from mixing two data distributions
+- Remaining weakness: poor texts scored ~0.46 vs gold ~0.35 → severity under-estimated;
+  preposition still weakest error type (AUC ~0.97, mean score ~0.61)
+- Decision: train on D4 (synthetic + DaLAJ-GED train/dev) from here on
