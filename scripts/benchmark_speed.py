@@ -3,6 +3,11 @@
 Run from the repo root:
     python scripts/benchmark_speed.py --name kbbert_d4 --model models/kbbert_d4
     python scripts/benchmark_speed.py --name kbbert_d4 --model models/kbbert_d4 --repeats 5 --input data/test.jsonl
+    python scripts/benchmark_speed.py --name electra_small_cpu --model KBLab/electra-small-swedish-cased-discriminator --cpu
+
+Speed does not depend on the trained weights, so a Hugging Face model ID (untrained head) gives the
+same timing as the fine-tuned model. --cpu hides the GPU, to time CPU-only hardware.
+Also times "startup": starting Python and importing torch + transformers, which every run pays.
 
 Runs predict.py --repeats times on the same input and reports the median, plus parameter count and
 size on disk. Appends one row to results/speed.csv (one row per model and hardware).
@@ -11,6 +16,7 @@ size on disk. Appends one row to results/speed.csv (one row per model and hardwa
 import argparse
 import csv
 import json
+import os
 import platform
 import statistics
 import subprocess
@@ -22,25 +28,32 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def hardware():
+def hardware(cpu):
+    if cpu:
+        return f"CPU ({os.cpu_count()} threads)"
     try:
         import torch
         if torch.cuda.is_available():
             return torch.cuda.get_device_name(0)
     except ImportError:
         pass
-    return f"CPU {platform.processor() or platform.machine()}"
+    return f"CPU ({os.cpu_count()} threads, {platform.machine()})"
 
 
 def model_size(model):
     """Parameter count and size of the weight files, for a local folder."""
-    folder = Path(model)
-    if not folder.is_dir():
-        folder = ROOT / model
-    weights = sum(f.stat().st_size for f in folder.glob("*.safetensors")) if folder.is_dir() else 0
+    folder = Path(model) if Path(model).is_dir() else ROOT / model
     from transformers import AutoModelForSequenceClassification
-    n_params = sum(p.numel() for p in AutoModelForSequenceClassification.from_pretrained(str(folder)).parameters())
+    source = str(folder) if folder.is_dir() else model  # local folder or Hugging Face model ID
+    n_params = sum(p.numel() for p in AutoModelForSequenceClassification.from_pretrained(source).parameters())
+    weights = sum(f.stat().st_size for f in folder.glob("*.safetensors")) if folder.is_dir() else n_params * 4
     return n_params, weights
+
+
+def timed(cmd, env):
+    start = time.perf_counter()
+    subprocess.run(cmd, cwd=ROOT, check=True, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return time.perf_counter() - start
 
 
 def main():
@@ -49,24 +62,27 @@ def main():
     ap.add_argument("--model", required=True, help="model folder passed to predict.py --model")
     ap.add_argument("--input", default=ROOT / "data" / "test.jsonl", type=Path)
     ap.add_argument("--repeats", type=int, default=3)
+    ap.add_argument("--cpu", action="store_true", help="hide the GPU and time on CPU only")
     args = ap.parse_args()
 
     n = sum(1 for _ in open(args.input, encoding="utf-8"))
     out = ROOT / "results" / "runs" / args.name / "speed_scores.jsonl"
     out.parent.mkdir(parents=True, exist_ok=True)
+    env = {**os.environ, **({"CUDA_VISIBLE_DEVICES": ""} if args.cpu else {})}
+    warm = [sys.executable, "-c", "import torch, transformers; torch.cuda.is_available()"]
+    timed(warm, env)  # first call fills the disk cache; not counted
+    startup = statistics.median(timed([sys.executable, "-c", "import torch, transformers; torch.cuda.is_available()"], env)
+                                for _ in range(args.repeats))
     times = []
     for i in range(args.repeats):
-        start = time.perf_counter()
-        subprocess.run([sys.executable, "predict.py", "--input", str(args.input.resolve()),
-                        "--output", str(out.resolve()), "--model", args.model], cwd=ROOT, check=True,
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        times.append(time.perf_counter() - start)
+        times.append(timed([sys.executable, "predict.py", "--input", str(args.input.resolve()),
+                            "--output", str(out.resolve()), "--model", args.model], env))
         print(f"run {i + 1}: {times[-1]:.1f} s")
     median = statistics.median(times)
     n_params, weights = model_size(args.model)
 
-    row = {"time": datetime.now().isoformat(timespec="seconds"), "name": args.name, "hardware": hardware(),
-           "n_texts": n, "repeats": args.repeats, "median_s": round(median, 2),
+    row = {"time": datetime.now().isoformat(timespec="seconds"), "name": args.name, "hardware": hardware(args.cpu),
+           "n_texts": n, "repeats": args.repeats, "median_s": round(median, 2), "startup_s": round(startup, 2),
            "samples_per_min": round(n / median * 60), "params_m": round(n_params / 1e6, 1),
            "weights_mb": round(weights / 1e6)}
     print(json.dumps(row, indent=2))
