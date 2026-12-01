@@ -1,0 +1,15 @@
+time,name,hardware,n_texts,repeats,median_s,samples_per_min,params_m,weights_mb
+2026-12-01T01:40:05,kbbert_d4,Tesla T4,120,3,10.29,700,124.7,499
+2026-12-01T01:44:37,electra_small,Tesla T4,120,3,10.12,712,16.1,64
+2026-12-01T01:54:07,electra_base,Tesla T4,120,3,10.04,717,124.7,499
+2026-12-01T02:10:23,modernbert_base,Tesla T4,120,3,10.29,700,149.6,598
+2026-12-01T02:14:43,electra_small,Tesla T4,120,3,9.85,731,16.1,64
+2026-12-01T02:24:00,electra_base,Tesla T4,120,3,9.91,726,124.7,499
+2026-12-01T02:39:23,modernbert_base,Tesla T4,120,3,10.29,700,149.6,598
+2026-12-01T02:56:10,electra_small_cpu,CPU (4 threads),120,3,9.8,4.88,735,16.1,64
+2026-12-01T02:57:16,electra_base_cpu,CPU (4 threads),120,3,12.26,4.82,587,124.7,499
+2026-12-01T02:58:19,kbbert_cpu,CPU (4 threads),120,3,11.61,4.8,620,124.7,499
+2026-12-01T02:59:30,modernbert_base_cpu,CPU (4 threads),120,3,14.31,4.83,503,149.6,598
+2026-12-01T03:09:10,electra_base_rank,Tesla T4,120,3,9.97,5.08,722,124.7,499
+2026-12-01T03:34:30,roberta_large,Tesla T4,120,3,10.64,5.2,677,355.4,1421
+2026-12-01T04:09:46,modernbert_large,Tesla T4,120,3,10.61,5.12,679,395.8,1583
