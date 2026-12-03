@@ -240,3 +240,7 @@ Report: results/error_analysis.md (scripts/error_analysis.py; same output on Kag
 - Removed configs/ and .gitkeep files; LICENSE (MIT) added
 - results/runs.csv and speed.csv keep every run, including repeats after a lost Kaggle session;
   the last row of a name is the one reported here
+- Fresh clone test (new folder + venv, only requirements.txt, Python 3.14.2, laptop
+  i7-1165G7 CPU, 8 GB RAM): official evaluate.py on 120 test texts → Spearman 0.888 | AUC 0.990 |
+  8.7 s = 826/min (58.9 s on the first run, incl. the 500 MB download);
+  starter baseline on the same laptop: 0.528 | 0.783 | 29.8 s = 242/min → 3.4× faster
