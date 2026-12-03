@@ -1,0 +1,13 @@
+# Pinned with scripts/pin_versions.py on Python 3.13.16
+# Training, dev evaluation, ONNX export, uploads, and the starter baseline (baselines/)
+torch==2.11.0+cu130
+transformers==5.20.2
+datasets==4.8.5
+huggingface_hub==1.33.0
+tokenizers==0.23.3
+onnx==1.23.2
+onnxruntime==1.32.0
+numpy==2.1.3
+scipy==1.16.3
+scikit-learn==1.6.1
+joblib==1.6.0

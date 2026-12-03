@@ -1,6 +1,6 @@
 # Experiment log
 
-## 2026-11-22: Step 0, baseline
+## 2026-11-22: Baseline
 
 - Baseline reproduced (ModernBERT-large mean-pool + SVR, starter code unchanged)
 - Laptop: Intel Core i7-1165G7 @ 2.80GHz, 8 GB RAM, CPU only
@@ -10,7 +10,7 @@
 - Takeaway: on 120 short texts, model loading dominates run time
   → smaller model = faster speed score
 
-## 2026-11-22: Step 1, data analysis
+## 2026-11-22: Data analysis
 
 Full report: results/data_analysis.md (script: scripts/analyze_data.py)
 
@@ -29,7 +29,7 @@ Full report: results/data_analysis.md (script: scripts/analyze_data.py)
   → no truncation on toy data; use max_length 256–512 in final model
     in case hidden test has longer texts
 
-## 2026-11-23: Step 2, evaluation setup
+## 2026-11-23: Evaluation setup
 
 - scripts/evaluate_dev.py: 95% bootstrap CI, pair accuracy, error-type AUC, logs to results/runs.csv
 - Baseline (--split test, 120 ex): Spearman 0.528 (0.375–0.661) | AUC 0.783 (0.698–0.862) | 40.0 s | 180/min
@@ -45,7 +45,7 @@ Full report: results/data_analysis.md (script: scripts/analyze_data.py)
   - Catches texts with many errors (0.0–0.2), e.g. "Efter skolan barnen brukar lekar i park…"
   → need fine-tuning + synthetic data rich in subtle 1-word errors
 
-## 2026-11-23: Step 3a, clean text pool
+## 2026-11-23: Clean text pool
 
 - scripts/build_clean_pool.py → data/own/clean_pool.jsonl (84,723 texts, seed 0)
 - Sources: Talbanken 4,723 | Tatoeba 40,000 | Wikipedia 40,000 (first 15k articles)
@@ -54,11 +54,11 @@ Full report: results/data_analysis.md (script: scripts/analyze_data.py)
 - Leakage check removed 13 texts that matched toy data (11 Tatoeba, 2 Wikipedia)
 - Multi-sentence texts ≈ 2.3% (toy data ≈ 3%)
 - Manual check (30 random): ~28 clean; 1 verbless Wikipedia list fragment, 1 old heading-style
-  → add "must contain a verb" filter in 3b (spaCy POS)
+  → add a "must contain a verb" filter when corrupting (spaCy POS)
 - Limitations: Talbanken is 1970s–80s Swedish; some Tatoeba sentences written by learners;
   Tatoeba reuses a few names (Tom, Mary)
 
-## 2026-11-29: Step 3b, synthetic corruption (final)
+## 2026-11-29: Synthetic corruption
 
 - scripts/corrupt.py (spaCy sv_core_news_lg, seed 0) → data/own/synthetic.jsonl
 - 161,646 texts = 80,823 good/poor pairs from 84,723 clean texts
@@ -68,7 +68,10 @@ Full report: results/data_analysis.md (script: scripts/analyze_data.py)
   (1 → ×1.0, 2 → ×0.58, 3 → ×0.23), rounded to 0.05; range 0.1–0.45
 - Lexicon of inflected forms mined from the parsed pool (no external dictionary)
 - Rules that avoid false errors: no bare supine in subordinate/relative clauses (har-deletion),
-  compound parts ≥ 4 letters and no names, reflexive possessives replaced by subject number
+  compound parts ≥ 4 letters and no names, no all-caps tokens as pronouns (Filip VI)
+- Later fixes (subject number for sin → deras, preposition swaps only in fixed collocations,
+  pancake sentences, mass nouns) were tried but not used: the published dataset is the output of
+  the corrupt.py version in the repo
 - Manual check, 50 random poor texts: 47/50 ungrammatical (94%)
   - False positives: noun parsed as verb (gålla → gållar), pancake-sentence agreement
     (Kanji är inlånat), change inside a place name (Nya → Nye Prästhyttan)
@@ -76,7 +79,7 @@ Full report: results/data_analysis.md (script: scripts/analyze_data.py)
 - Known gaps: V2 errors 5% vs 12% in toy data (V2 inversion possible in only ~10% of texts);
   verb form over-represented (24% vs 17%); preposition swaps sometimes only change meaning
 
-## 2026-11-30: Step 3c, dataset on HF Hub
+## 2026-11-30: Dataset on HF Hub
 
 - https://huggingface.co/datasets/medhuuu/swedish-grammaticality-synthetic (CC BY-SA 4.0, public)
 - scripts/upload_dataset.py, code commit 26d5ed1
@@ -84,7 +87,7 @@ Full report: results/data_analysis.md (script: scripts/analyze_data.py)
 - Dataset card: examples, error-type table, manual check (47/50), limitations, intended use;
   states that scores are rule-based, not human ratings
 
-## 2026-11-30: Step 4, fine-tuning setup
+## 2026-11-30: Fine-tuning setup
 
 - Starter SVR baseline moved to baselines/ (train_svr.py, predict_svr.py), still reproducible
 - train.py: encoder + 1 output, sigmoid, BCE on soft scores; fixed budget of 4000 steps × 32
@@ -95,7 +98,7 @@ Full report: results/data_analysis.md (script: scripts/analyze_data.py)
   (full_train+val); binary datasets get 0.95 / 0.4; toy texts removed from all training data
 - scripts/compare_runs.py: paired bootstrap of B − A on the same dev texts
 
-## 2026-12-01: Step 4, Phase A (which training data?)
+## 2026-12-01: Which training data?
 
 Same model (KB-BERT base, KBLab/bert-base-swedish-cased) and budget for all runs;
 dev = all 598 toy texts; Kaggle T4, ~8 min training per run.
@@ -129,12 +132,12 @@ dev = all 598 toy texts; Kaggle T4, ~8 min training per run.
   preposition still weakest error type (AUC ~0.97, mean score ~0.61)
 - Decision: train on D4 (synthetic + DaLAJ-GED train/dev) from here on
 
-## 2026-12-02: Step 4, Phase B (which model?)
+## 2026-12-02: Which model?
 
 Data D4, 4000 steps × 32, seed 0; lr: small 1e-4, base 3e-5, large 1.5e-5; dev = 598 toy texts;
 Kaggle T4 (training + GPU speed), Kaggle CPU 4 threads (CPU speed); speed = median of 3 runs of
 predict.py on 120 texts, model loading included (scripts/benchmark_speed.py).
-Notebook with all outputs: notebooks/phaseB_model_comparison.ipynb
+Notebook with all outputs: notebooks/swedish-grammaticality-model-comparison.ipynb
 
 | model | params | Spearman (95% CI) | AUC | pair acc | poor mean | train | T4 | CPU |
 |---|---|---|---|---|---|---|---|---|
@@ -152,9 +155,9 @@ Notebook with all outputs: notebooks/phaseB_model_comparison.ipynb
 - ModernBERT base weaker and slower to train; ranking loss did not help (dropped)
 - Startup (import torch + transformers) ≈ 5 s on CPU and GPU; on GPU 16M→396M adds only ~1.5 s,
   on CPU model size matters (10.2 s small → 22.9 s ModernBERT large)
-  → Step 6 idea: ONNX + onnxruntime + tokenizers to skip the torch/transformers import
+  → idea: ONNX + onnxruntime + tokenizers to skip the torch/transformers import
 
-## 2026-12-03: Step 4, Phase B decision (ELECTRA base vs ModernBERT large, 3 seeds)
+## 2026-12-03: Model decision (ELECTRA base vs ModernBERT large, 3 seeds)
 
 | model | Spearman s0/s1/s2 (mean ± SD) | AUC s0/s1/s2 (mean ± SD) | pair acc |
 |---|---|---|---|
@@ -170,3 +173,70 @@ Notebook with all outputs: notebooks/phaseB_model_comparison.ipynb
   ELECTRA base better on verb form (0.987 vs 0.968); others ≈ equal
 - Decision: ELECTRA base (KBLab/electra-base-swedish-cased-discriminator) on D4 — same accuracy,
   3× smaller, ~1.8× faster on CPU, 4× faster to train, more stable across seeds
+
+## 2026-12-03: Final model + ONNX
+
+Notebook: notebooks/swedish-grammaticality-final-model.ipynb (Kaggle T4)
+- ELECTRA base on D4, seed 0: 4000 vs 8000 steps (dev = 598 toy texts)
+  | steps | Spearman (95% CI) | AUC | pair acc | poor mean | preposition AUC |
+  |---|---|---|---|---|---|
+  | 4000 | 0.856 (0.837–0.872) | 0.992 | 100% | 0.42 | 0.959 |
+  | 8000 | 0.869 (0.850–0.883) | 0.993 | 100% | 0.41 | 0.972 |
+  paired 8k − 4k: Spearman +0.012 (+0.002 to +0.023), AUC +0.001 (−0.004 to +0.006)
+  → 8000 steps (one seed, chosen on dev: dev score may be slightly optimistic)
+- Training loss: 0.479 at the end of the 4k run, 0.459 at the end of the 8k run
+- ONNX export (scripts/export_onnx.py): fp32 499 MB, scores identical to torch (max diff 0.0000);
+  int8 dynamic quantisation 126 MB but max diff 0.48, Spearman 0.869 → 0.853, AUC 0.993 → 0.981
+  → int8 rejected
+- Bug found and fixed: tracing for the export changes the torch model's state, so the torch
+  reference scores must be computed before exporting (else a false 0.13 difference)
+- Speed, 120 texts, median of 3 (Kaggle): torch T4 10.03 s (startup 5.2 s) | torch CPU 11.24 s |
+  ONNX fp32 CPU 4.15 s (startup 0.28 s) | ONNX int8 CPU 3.70 s
+  → ONNX fp32 on CPU ≈ 2× faster than torch on GPU, with identical scores
+- Final: ELECTRA base, D4, 8000 steps, served as fp32 ONNX via onnxruntime + tokenizers
+
+## 2026-12-03: Final model on HF Hub
+
+Notebook: notebooks/swedish-grammaticality-final-model-upload.ipynb (Kaggle, fresh session)
+- https://huggingface.co/medhuuu/swedish-grammaticality-electra (CC BY-SA 4.0, public)
+  files: model.onnx (499 MB, used by predict.py), model.safetensors, tokenizer.json, config,
+  train_config.json, model card (scripts/upload_model.py); code commit a24a867
+- Retrained in the fresh session (same settings, seed 0, 17 min on T4):
+  dev Spearman 0.865 (0.847–0.880) | AUC 0.992 (0.986–0.997) | pair acc 100%
+  (6a run 0.869 / 0.993: GPU non-determinism, within CI) → paper reports the uploaded model
+- Speed (120 texts, median of 3, Kaggle): torch T4 9.98 s | torch CPU 11.33 s | ONNX CPU 5.04 s
+  (startup 0.28 s)
+- predict.py: default model = medhuuu/swedish-grammaticality-electra, auto backend = ONNX fp32
+  (torch only imported by the torch backend)
+- Grader check (official evaluate.py, no --model, model downloaded from the Hub, CPU via ONNX):
+  120 test texts: Spearman 0.888 | AUC 0.990 | 5.0 s = 1,432/min
+  (21.2 s on the first run, incl. the 500 MB download)
+  vs starter baseline on the same texts and Kaggle machine: 0.528 | 0.783 | 12.3 s
+
+## 2026-12-03: Error analysis (final model electra_8k)
+
+Report: results/error_analysis.md (scripts/error_analysis.py; same output on Kaggle scores and laptop)
+- Severity is ordered but compressed: predicted 0.95 / 0.45 / 0.33 / 0.23 for good / 1 / 2 / 3
+  errors (gold 0.95 / 0.39 / 0.23 / 0.09); Spearman among poor texts only 0.636
+  → overall Spearman mostly from good-vs-poor; rescaling cannot help (Spearman, AUC are rank-based)
+- Baseline misses fixed: 19 of the 22 poor test texts the baseline scored > 0.7 are now < 0.7
+  (förstå, mitt nya cykel, mer korta, grannar, har aldrig ...)
+- Still missed (score > 0.9), mostly lexical knowledge not in the synthetic data:
+  preposition valency (bra i matematik, ansöka ∅ studiemedel, bestämde ∅ att), superfluous
+  'för att', reflexive sig → henne, pronoun referent across clauses (servera det = fisken),
+  tense sequence (första gången hon har sett), mer/fler, imperative (tillsätta)
+- Morphology/word order near perfect: agreement, word order, definiteness, gender, plural AUC 1.000
+- Few false alarms: 1 good text < 0.75; lowest are multi-sentence formal texts (2% of training data)
+- No length effect (poor mean 0.41–0.43 across length bins)
+- Future work: generators for preposition omission/valency, superfluous 'för', sig, imperatives;
+  more multi-sentence texts
+- Kaggle result zips merged into results/ with scripts/merge_results.py
+
+## 2026-12-03: Clean-up
+
+- README rewritten for the project: results, quick start, method, comparisons, reproduction, file map
+- Requirements split: requirements.txt (inference + evaluate.py, no torch), -data (spaCy),
+  -train (torch etc.); pinned with scripts/pin_versions.py (laptop: inference + data; Kaggle: train)
+- Removed configs/ and .gitkeep files; LICENSE (MIT) added
+- results/runs.csv and speed.csv keep every run, including repeats after a lost Kaggle session;
+  the last row of a name is the one reported here
