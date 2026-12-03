@@ -1,0 +1,7 @@
+time,name,split,n,spearman,spearman_lo,spearman_hi,auc,auc_lo,auc_hi,pair_acc,seconds,samples_per_min,notes
+2026-12-02T16:37:59,electra_base_s0,all,598,0.8555,0.8364,0.8712,0.9904,0.9838,0.9954,1.0000,10.1,3539,"KBLab/electra-base-swedish-cased-discriminator, D4, lr 3e-05 --seed 0"
+2026-12-02T17:14:54,modernbert_large_s0,all,598,0.8630,0.8419,0.8812,0.9898,0.9800,0.9971,1.0000,11.4,3158,"AI-Sweden-Models/ModernBERT-large, D4, lr 1.5e-05 --seed 0"
+2026-12-02T17:24:52,electra_base_s1,all,598,0.8490,0.8300,0.8660,0.9893,0.9812,0.9958,1.0000,10.1,3547,"KBLab/electra-base-swedish-cased-discriminator, D4, lr 3e-05 --seed 1"
+2026-12-02T18:01:55,modernbert_large_s1,all,598,0.8508,0.8258,0.8716,0.9859,0.9759,0.9941,0.9937,11.4,3151,"AI-Sweden-Models/ModernBERT-large, D4, lr 1.5e-05 --seed 1"
+2026-12-02T18:11:50,electra_base_s2,all,598,0.8546,0.8356,0.8695,0.9895,0.9827,0.9949,1.0000,10.1,3570,"KBLab/electra-base-swedish-cased-discriminator, D4, lr 3e-05 --seed 2"
+2026-12-02T18:48:44,modernbert_large_s2,all,598,0.8658,0.8437,0.8834,0.9918,0.9849,0.9972,1.0000,11.2,3193,"AI-Sweden-Models/ModernBERT-large, D4, lr 1.5e-05 --seed 2"

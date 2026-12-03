@@ -128,3 +128,45 @@ dev = all 598 toy texts; Kaggle T4, ~8 min training per run.
 - Remaining weakness: poor texts scored ~0.46 vs gold ~0.35 → severity under-estimated;
   preposition still weakest error type (AUC ~0.97, mean score ~0.61)
 - Decision: train on D4 (synthetic + DaLAJ-GED train/dev) from here on
+
+## 2026-12-02: Step 4, Phase B (which model?)
+
+Data D4, 4000 steps × 32, seed 0; lr: small 1e-4, base 3e-5, large 1.5e-5; dev = 598 toy texts;
+Kaggle T4 (training + GPU speed), Kaggle CPU 4 threads (CPU speed); speed = median of 3 runs of
+predict.py on 120 texts, model loading included (scripts/benchmark_speed.py).
+Notebook with all outputs: notebooks/phaseB_model_comparison.ipynb
+
+| model | params | Spearman (95% CI) | AUC | pair acc | poor mean | train | T4 | CPU |
+|---|---|---|---|---|---|---|---|---|
+| ELECTRA small (KBLab) | 16M | 0.827 (0.802–0.848) | 0.980 | 98.7% | 0.47 | 3 min | 10.13 s | 10.24 s |
+| KB-BERT base | 125M | 0.857 (0.835–0.874) | 0.987 | 99.4% | 0.46 | 8 min | 10.45 s | 13.67 s |
+| ELECTRA base (KBLab) | 125M | 0.857 (0.837–0.872) | 0.991 | 100% | 0.42 | 8 min | 10.46 s | 12.80 s |
+| ELECTRA base + rank loss 0.5 | 125M | 0.851 (0.828–0.871) | 0.983 | 100% | 0.44 | 8 min | 10.37 s | – |
+| ModernBERT base (AI Sweden) | 150M | 0.842 (0.815–0.864) | 0.977 | 98.1% | 0.46 | 15 min | 10.72 s | 16.78 s |
+| RoBERTa large (AI Sweden) | 355M | 0.852 (0.829–0.872) | 0.989 | 99.4% | 0.44 | 24 min | 11.61 s | 17.94 s |
+| ModernBERT large (AI Sweden) | 396M | 0.863 (0.842–0.881) | 0.990 | 100% | 0.43 | 35 min | 11.48 s | 22.85 s |
+
+- ELECTRA's replaced-token-detection pretraining suits error detection: ELECTRA base has the
+  best AUC and severity of the base models; ELECTRA small (16M) still reaches AUC 0.980
+- Large models are the only ones strong on prepositions (AUC 0.98–0.99 vs 0.95–0.97)
+- ModernBERT base weaker and slower to train; ranking loss did not help (dropped)
+- Startup (import torch + transformers) ≈ 5 s on CPU and GPU; on GPU 16M→396M adds only ~1.5 s,
+  on CPU model size matters (10.2 s small → 22.9 s ModernBERT large)
+  → Step 6 idea: ONNX + onnxruntime + tokenizers to skip the torch/transformers import
+
+## 2026-12-03: Step 4, Phase B decision (ELECTRA base vs ModernBERT large, 3 seeds)
+
+| model | Spearman s0/s1/s2 (mean ± SD) | AUC s0/s1/s2 (mean ± SD) | pair acc |
+|---|---|---|---|
+| ELECTRA base | 0.856 / 0.849 / 0.855 (0.853 ± 0.004) | 0.990 / 0.989 / 0.990 (0.990 ± 0.001) | 100 / 100 / 100% |
+| ModernBERT large | 0.863 / 0.851 / 0.866 (0.860 ± 0.008) | 0.990 / 0.986 / 0.992 (0.989 ± 0.003) | 100 / 99.4 / 100% |
+
+- Paired bootstrap per seed (ModernBERT large − ELECTRA base): Spearman +0.007 / +0.002 / +0.011,
+  AUC −0.001 / −0.003 / +0.002; every 95% CI includes 0 → no significant difference
+- Speed (120 texts, median of 3): T4 10.0 vs 10.6 s; CPU (4 threads) 12.8 vs 22.9 s;
+  startup ≈ 5 s in all cases
+- Size 125M / 499 MB vs 396M / 1.6 GB; training 8 vs 35 min
+- Per error type (mean of 3 seeds): ModernBERT large better on prepositions (0.996 vs 0.961),
+  ELECTRA base better on verb form (0.987 vs 0.968); others ≈ equal
+- Decision: ELECTRA base (KBLab/electra-base-swedish-cased-discriminator) on D4 — same accuracy,
+  3× smaller, ~1.8× faster on CPU, 4× faster to train, more stable across seeds
