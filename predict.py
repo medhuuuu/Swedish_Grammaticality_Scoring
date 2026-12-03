@@ -6,10 +6,11 @@
 Each input line is {"id": ..., "text": "..."}; each output line is {"id": ..., "score": <0–1>}.
 
 Backends:
-    onnx-int8  ONNX Runtime with the int8 model: needs only onnxruntime, tokenizers, numpy (fast start)
-    onnx       ONNX Runtime with the fp32 model (used on GPU when onnxruntime-gpu is installed)
+    onnx       ONNX Runtime with the fp32 model: needs only onnxruntime, tokenizers, numpy, so it starts
+               fast; same scores as torch; runs on GPU too when onnxruntime-gpu is installed
+    onnx-int8  ONNX Runtime with an int8-quantised model (tested; lost accuracy, not shipped)
     torch      PyTorch + transformers (any model folder, e.g. during development)
-    auto       first of the above that the model folder supports (default)
+    auto       onnx if the model has model.onnx, otherwise torch (default)
 torch and transformers are only imported by the torch backend, which saves several seconds at start.
 """
 
@@ -17,7 +18,7 @@ import argparse
 import json
 from pathlib import Path
 
-DEFAULT_MODEL = "models/final"  # becomes the Hugging Face model ID in Step 6b
+DEFAULT_MODEL = "medhuuu/swedish-grammaticality-electra"
 BATCH_SIZE, MAX_LENGTH = 64, 512
 
 
@@ -86,25 +87,19 @@ def score_torch(texts, model_path):
 
 
 def score(texts, model, backend="auto"):
-    if backend in ("auto", "onnx-int8", "onnx"):
-        gpu = False
-        if backend == "auto":
-            try:
-                import onnxruntime as ort
-                gpu = "CUDAExecutionProvider" in ort.get_available_providers()
-            except ImportError:
-                backend = "torch"
-        names = {"onnx-int8": ["model_int8.onnx"], "onnx": ["model.onnx"],
-                 "auto": ["model.onnx", "model_int8.onnx"] if gpu else ["model_int8.onnx", "model.onnx"]}
-        if backend != "torch":
-            tokenizer = resolve(model, "tokenizer.json")
-            for name in names[backend]:
-                path = resolve(model, name)
-                if path and tokenizer:
-                    return score_onnx(texts, path, tokenizer)
-            if backend != "auto":
-                raise FileNotFoundError(f"{model} has no {names[backend][0]} and tokenizer.json")
-    return score_torch(texts, model)
+    if backend == "auto":
+        try:
+            import onnxruntime  # noqa: F401
+            backend = "onnx" if resolve(model, "model.onnx") else "torch"
+        except ImportError:
+            backend = "torch"
+    if backend == "torch":
+        return score_torch(texts, model)
+    name = "model_int8.onnx" if backend == "onnx-int8" else "model.onnx"
+    path, tokenizer = resolve(model, name), resolve(model, "tokenizer.json")
+    if not (path and tokenizer):
+        raise FileNotFoundError(f"{model} has no {name} and tokenizer.json")
+    return score_onnx(texts, path, tokenizer)
 
 
 def main():

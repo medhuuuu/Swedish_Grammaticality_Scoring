@@ -1,13 +1,14 @@
-"""Export a fine-tuned model to ONNX (fp32 and int8) so predict.py can run without torch/transformers.
+"""Export a fine-tuned model to ONNX so predict.py can run without torch/transformers (int8 optional).
 
 Run from the repo root (needs torch, transformers, onnx, onnxruntime):
     python scripts/export_onnx.py --model models/electra_final
 
 Writes into the same folder:
     model.onnx        fp32, same scores as the torch model (checked below)
-    model_int8.onnx   dynamically quantised to int8: ~4× smaller, faster on CPU, scores may move slightly
+    model_int8.onnx   only with --int8: dynamically quantised, ~4× smaller, slightly faster on CPU;
+                      for ELECTRA base it lost accuracy (Spearman 0.869 → 0.853), so it is not shipped
     tokenizer.json    fast tokenizer, read by the `tokenizers` library alone
-Then scores the 598 toy texts with torch, fp32 ONNX and int8 ONNX and prints the largest differences.
+Then scores the 598 toy texts with torch and ONNX and prints the largest differences.
 """
 
 import argparse
@@ -73,6 +74,7 @@ def ort_scores(path, tok_path, texts):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--model", required=True, help="folder with the fine-tuned model")
+    ap.add_argument("--int8", action="store_true", help="also write an int8-quantised model_int8.onnx")
     args = ap.parse_args()
     folder = Path(args.model)
 
@@ -90,15 +92,18 @@ def main():
             ref += torch.sigmoid(model(**enc).logits[:, 0]).tolist()
     ref = np.array(ref)
     export(model, tok, folder / "model.onnx")
-    from onnxruntime.quantization import QuantType, quantize_dynamic
-    quantize_dynamic(str(folder / "model.onnx"), str(folder / "model_int8.onnx"), weight_type=QuantType.QInt8)
+    names = ["model.onnx"]
+    if args.int8:
+        from onnxruntime.quantization import QuantType, quantize_dynamic
+        quantize_dynamic(str(folder / "model.onnx"), str(folder / "model_int8.onnx"), weight_type=QuantType.QInt8)
+        names.append("model_int8.onnx")
 
-    for name in ["model.onnx", "model_int8.onnx"]:
+    for name in names:
         got = ort_scores(folder / name, folder / "tokenizer.json", texts)
         diff = np.abs(got - ref)
         size = (folder / name).stat().st_size / 1e6
         print(f"{name:16s} {size:6.0f} MB   max |score diff| {diff.max():.4f}   mean {diff.mean():.4f}")
-    print("fp32 should differ by < 0.001. If int8 differs a lot, compare both with evaluate_dev.py.")
+    print("model.onnx should differ by < 0.001 from torch.")
 
 
 if __name__ == "__main__":
