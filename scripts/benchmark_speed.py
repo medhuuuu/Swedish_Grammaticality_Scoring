@@ -66,37 +66,40 @@ def main():
     ap.add_argument("--input", default=ROOT / "data" / "test.jsonl", type=Path)
     ap.add_argument("--repeats", type=int, default=3)
     ap.add_argument("--cpu", action="store_true", help="hide the GPU and time on CPU only")
+    ap.add_argument("--backend", default="auto", help="passed to predict.py --backend")
     args = ap.parse_args()
 
     n = sum(1 for _ in open(args.input, encoding="utf-8"))
     out = ROOT / "results" / "runs" / args.name / "speed_scores.jsonl"
     out.parent.mkdir(parents=True, exist_ok=True)
     env = {**os.environ, **({"CUDA_VISIBLE_DEVICES": ""} if args.cpu else {})}
-    warm = [sys.executable, "-c", "import torch, transformers; torch.cuda.is_available()"]
+    if args.backend.startswith("onnx"):
+        warm = [sys.executable, "-c", "import onnxruntime, tokenizers, numpy"]
+    else:
+        warm = [sys.executable, "-c", "import torch, transformers; torch.cuda.is_available()"]
     timed(warm, env)  # first call fills the disk cache; not counted
-    startup = statistics.median(timed([sys.executable, "-c", "import torch, transformers; torch.cuda.is_available()"], env)
-                                for _ in range(args.repeats))
+    startup = statistics.median(timed(warm, env) for _ in range(args.repeats))
     times = []
     for i in range(args.repeats):
         times.append(timed([sys.executable, "predict.py", "--input", str(args.input.resolve()),
-                            "--output", str(out.resolve()), "--model", args.model], env))
+                            "--output", str(out.resolve()), "--model", args.model,
+                            "--backend", args.backend], env))
         print(f"run {i + 1}: {times[-1]:.1f} s")
     median = statistics.median(times)
     n_params, weights = model_size(args.model)
 
-    row = {"time": datetime.now().isoformat(timespec="seconds"), "name": args.name, "hardware": hardware(args.cpu),
+    row = {"time": datetime.now().isoformat(timespec="seconds"), "name": args.name, "hardware": hardware(args.cpu), "backend": args.backend,
            "n_texts": n, "repeats": args.repeats, "median_s": round(median, 2), "startup_s": round(startup, 2),
            "samples_per_min": round(n / median * 60), "params_m": round(n_params / 1e6, 1),
            "weights_mb": round(weights / 1e6)}
     print(json.dumps(row, indent=2))
     path = ROOT / "results" / "speed.csv"
-    new = not path.exists()
-    with open(path, "a", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=list(row))
-        if new:
-            w.writeheader()
-        w.writerow(row)
-
+    rows = list(csv.DictReader(open(path, encoding="utf-8"))) if path.exists() else []
+    fields = list(row) + [k for r in rows for k in r if k not in row]  # older files lack some columns
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=list(dict.fromkeys(fields)), restval="")
+        w.writeheader()
+        w.writerows(rows + [row])
 
 if __name__ == "__main__":
     main()
