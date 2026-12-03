@@ -1,0 +1,7 @@
+# Inference + evaluation: predict.py (ONNX backend) and evaluate.py
+onnxruntime
+tokenizers
+numpy
+huggingface_hub
+scipy
+scikit-learn

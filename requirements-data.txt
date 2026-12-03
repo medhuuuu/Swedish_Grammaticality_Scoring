@@ -1,0 +1,5 @@
+# Pinned with scripts/pin_versions.py on Python 3.14.2
+# Building the synthetic dataset: scripts/build_clean_pool.py and scripts/corrupt.py
+datasets==5.2.0
+spacy==3.8.18
+sv_core_news_lg @ https://github.com/explosion/spacy-models/releases/download/sv_core_news_lg-3.8.0/sv_core_news_lg-3.8.0-py3-none-any.whl

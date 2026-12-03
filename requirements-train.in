@@ -1,0 +1,12 @@
+# Training, dev evaluation, ONNX export, uploads, and the starter baseline (baselines/)
+torch
+transformers
+datasets
+huggingface_hub
+tokenizers
+onnx
+onnxruntime
+numpy
+scipy
+scikit-learn
+joblib

@@ -1,0 +1,4 @@
+# Building the synthetic dataset: scripts/build_clean_pool.py and scripts/corrupt.py
+datasets
+spacy
+sv_core_news_lg @ https://github.com/explosion/spacy-models/releases/download/sv_core_news_lg-3.8.0/sv_core_news_lg-3.8.0-py3-none-any.whl
