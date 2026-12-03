@@ -1,2 +1,0 @@
-time,name,split,n,spearman,spearman_lo,spearman_hi,auc,auc_lo,auc_hi,pair_acc,seconds,samples_per_min,notes
-2026-12-03T18:49:25,electra_8k,all,598,0.8651,0.8467,0.8802,0.9919,0.9859,0.9965,1.0000,10.1,3551,"ELECTRA base, D4, 8000 steps, torch (final)"

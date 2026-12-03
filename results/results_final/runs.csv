@@ -1,5 +1,0 @@
-time,name,split,n,spearman,spearman_lo,spearman_hi,auc,auc_lo,auc_hi,pair_acc,seconds,samples_per_min,notes
-2026-12-03T17:40:35,electra_4k,all,598,0.8563,0.8374,0.8718,0.9919,0.9864,0.9961,1.0000,10.1,3550,"ELECTRA base, D4, electra_4k, torch"
-2026-12-03T17:40:48,electra_8k,all,598,0.8688,0.8503,0.8827,0.9928,0.9868,0.9973,1.0000,10.2,3505,"ELECTRA base, D4, electra_8k, torch"
-2026-12-03T17:42:29,electra_4k_int8,all,598,0.8380,0.8150,0.8569,0.9817,0.9719,0.9898,0.9937,7.2,4989,"ELECTRA base, D4, electra_4k, ONNX int8"
-2026-12-03T17:43:54,electra_8k_int8,all,598,0.8525,0.8313,0.8703,0.9811,0.9707,0.9898,1.0000,10.5,3403,"ELECTRA base, D4, electra_8k, ONNX int8"

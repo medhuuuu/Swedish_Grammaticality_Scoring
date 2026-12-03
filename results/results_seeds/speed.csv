@@ -1,9 +1,0 @@
-time,name,hardware,n_texts,repeats,median_s,startup_s,samples_per_min,params_m,weights_mb
-2026-12-02T16:27:06,roberta_large_cpu,CPU (4 threads),120,3,17.94,4.82,401,355.4,1421
-2026-12-02T16:28:54,modernbert_large_cpu,CPU (4 threads),120,3,22.85,4.83,315,395.8,1583
-2026-12-02T16:38:58,electra_base_s0,Tesla T4,120,3,10.01,5.12,719,124.7,499
-2026-12-02T17:15:54,modernbert_large_s0,Tesla T4,120,3,10.57,5.13,681,395.8,1583
-2026-12-02T17:25:50,electra_base_s1,Tesla T4,120,3,10.03,5.06,718,124.7,499
-2026-12-02T18:02:55,modernbert_large_s1,Tesla T4,120,3,10.63,5.13,677,395.8,1583
-2026-12-02T18:12:48,electra_base_s2,Tesla T4,120,3,10.0,5.09,720,124.7,499
-2026-12-02T18:49:45,modernbert_large_s2,Tesla T4,120,3,10.65,5.13,676,395.8,1583

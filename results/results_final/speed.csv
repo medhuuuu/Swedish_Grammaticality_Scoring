@@ -1,5 +1,0 @@
-time,name,hardware,backend,n_texts,repeats,median_s,startup_s,samples_per_min,params_m,weights_mb
-2026-12-03T17:44:53,final_torch_gpu,Tesla T4,torch,120,3,10.03,5.17,718,124.7,499
-2026-12-03T17:45:55,final_torch_cpu,CPU (4 threads),torch,120,3,11.24,4.91,641,124.7,499
-2026-12-03T17:46:18,final_onnx_cpu,CPU (4 threads),onnx,120,3,4.15,0.28,1733,124.7,499
-2026-12-03T17:46:38,final_int8_cpu,CPU (4 threads),onnx-int8,120,3,3.7,0.3,1944,124.7,499
